@@ -1,6 +1,6 @@
 """Entry point for the Counter App."""
 
-from .app import CounterApp
+from counter_app.app import CounterApp
 
 
 def main() -> None:
