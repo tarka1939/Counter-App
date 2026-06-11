@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import math
+
 from typing import Any
 
 import customtkinter as ctk
@@ -133,10 +133,31 @@ class CounterApp(ctk.CTk):
         save_counters(self._counters)
 
     def _add_counter(self) -> None:
-        data = new_counter()
+        dialog = ctk.CTkInputDialog(text="Counter name:", title="New Counter")
+        name = dialog.get_input()
+        if not name or not name.strip():
+            return
+        data = new_counter(name.strip())
         self._counters.append(data)
         save_counters(self._counters)
-        self._render_cards()
+        self._append_card(data)
+
+    def _append_card(self, data: dict[str, Any]) -> None:
+        """Add a single new card to the grid without touching existing cards."""
+        cols = self._columns()
+        # Ensure all columns are configured
+        for col in range(cols):
+            self._scroll.grid_columnconfigure(col, weight=1)
+        idx = len(self._counters) - 1
+        card = CounterCard(
+            master=self._scroll,
+            data=data,
+            on_change=self._on_counter_change,
+            on_settings=self._open_settings,
+        )
+        row, col = divmod(idx, cols)
+        card.grid(row=row, column=col, padx=_CARD_PAD, pady=_CARD_PAD, sticky="n")
+        self._cards[data["id"]] = card
 
     def _open_settings(self, counter_id: str) -> None:
         data = next((c for c in self._counters if c["id"] == counter_id), None)
@@ -163,4 +184,8 @@ class CounterApp(ctk.CTk):
     def _on_counter_delete(self, counter_id: str) -> None:
         self._counters = [c for c in self._counters if c["id"] != counter_id]
         save_counters(self._counters)
-        self._render_cards()
+        # Destroy the removed card widget, then reposition survivors
+        card = self._cards.pop(counter_id, None)
+        if card:
+            card.destroy()
+        self._reflow()
