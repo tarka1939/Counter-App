@@ -27,6 +27,7 @@ class CounterApp(ctk.CTk):
         self.geometry("720x600")
         self.minsize(420, 300)
 
+        self._columns_count = 1
         self._counters: list[dict[str, Any]] = load_counters()
         self._cards: dict[str, CounterCard] = {}
 
@@ -44,7 +45,7 @@ class CounterApp(ctk.CTk):
         # ── Top bar ──────────────────────────────────────────────
         topbar = ctk.CTkFrame(self, height=60, corner_radius=0, fg_color=("gray92", "gray14"))
         topbar.grid(row=0, column=0, sticky="ew")
-        topbar.grid_columnconfigure(1, weight=1)
+        topbar.grid_columnconfigure(2, weight=1)
         topbar.grid_propagate(False)
 
         ctk.CTkLabel(
@@ -54,6 +55,22 @@ class CounterApp(ctk.CTk):
             anchor="w",
         ).grid(row=0, column=0, padx=16, pady=10, sticky="w")
 
+        ctk.CTkLabel(
+            topbar,
+            text="Columns:",
+            font=ctk.CTkFont(size=13),
+        ).grid(row=0, column=1, padx=(16, 4), pady=10)
+
+        self._col_var = ctk.StringVar(value="1")
+        self._col_menu = ctk.CTkOptionMenu(
+            topbar,
+            values=["1", "2", "3", "4"],
+            variable=self._col_var,
+            width=60,
+            command=self._on_columns_change,
+        )
+        self._col_menu.grid(row=0, column=2, padx=0, pady=10, sticky="w")
+
         ctk.CTkButton(
             topbar,
             text="+ Add Counter",
@@ -62,18 +79,16 @@ class CounterApp(ctk.CTk):
             corner_radius=10,
             font=ctk.CTkFont(size=13, weight="bold"),
             command=self._add_counter,
-        ).grid(row=0, column=2, padx=16, pady=10)
+        ).grid(row=0, column=3, padx=16, pady=10)
 
         # ── Scrollable list ──────────────────────────────────────
         self._scroll = ctk.CTkScrollableFrame(
             self, corner_radius=0, fg_color="transparent"
         )
         self._scroll.grid(row=1, column=0, sticky="nsew")
-        # Single column that fills full width
-        self._scroll.grid_columnconfigure(0, weight=1)
 
     # ------------------------------------------------------------------
-    # Card management  (pack-based — no reflow ever needed)
+    # Card management
     # ------------------------------------------------------------------
 
     def _render_cards(self) -> None:
@@ -81,23 +96,47 @@ class CounterApp(ctk.CTk):
         for widget in self._scroll.winfo_children():
             widget.destroy()
         self._cards.clear()
-        for data in self._counters:
-            self._pack_card(data)
+        
+        for col in range(10):
+            self._scroll.grid_columnconfigure(col, weight=0)
+        for col in range(self._columns_count):
+            self._scroll.grid_columnconfigure(col, weight=1)
+            
+        for idx, data in enumerate(self._counters):
+            self._grid_card(data, idx)
 
-    def _pack_card(self, data: dict[str, Any]) -> None:
-        """Create one card and pack it at the bottom of the scroll list."""
+    def _grid_card(self, data: dict[str, Any], idx: int) -> None:
+        """Create one card and add it to the grid."""
         card = CounterCard(
             master=self._scroll,
             data=data,
             on_change=self._on_counter_change,
             on_settings=self._open_settings,
         )
-        card.pack(fill="x", padx=_CARD_PADX, pady=_CARD_PADY)
+        row, col = divmod(idx, self._columns_count)
+        card.grid(row=row, column=col, padx=_CARD_PADX, pady=_CARD_PADY, sticky="ew")
         self._cards[data["id"]] = card
+
+    def _reflow(self) -> None:
+        """Reposition existing cards into the correct column layout."""
+        for col in range(10):
+            self._scroll.grid_columnconfigure(col, weight=0)
+        for col in range(self._columns_count):
+            self._scroll.grid_columnconfigure(col, weight=1)
+
+        for idx, data in enumerate(self._counters):
+            card = self._cards.get(data["id"])
+            if card:
+                row, col = divmod(idx, self._columns_count)
+                card.grid(row=row, column=col, padx=_CARD_PADX, pady=_CARD_PADY, sticky="ew")
 
     # ------------------------------------------------------------------
     # Event handlers
     # ------------------------------------------------------------------
+
+    def _on_columns_change(self, value: str) -> None:
+        self._columns_count = int(value)
+        self._reflow()
 
     def _on_counter_change(self, data: dict[str, Any]) -> None:
         for i, c in enumerate(self._counters):
@@ -114,7 +153,7 @@ class CounterApp(ctk.CTk):
         data = new_counter(name.strip())
         self._counters.append(data)
         save_counters(self._counters)
-        self._pack_card(data)
+        self._grid_card(data, len(self._counters) - 1)
 
     def _open_settings(self, counter_id: str) -> None:
         data = next((c for c in self._counters if c["id"] == counter_id), None)
@@ -143,3 +182,4 @@ class CounterApp(ctk.CTk):
         card = self._cards.pop(counter_id, None)
         if card:
             card.destroy()
+        self._reflow()
