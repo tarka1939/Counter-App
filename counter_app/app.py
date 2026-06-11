@@ -32,6 +32,7 @@ class CounterApp(ctk.CTk):
         self._counters: list[dict[str, Any]] = load_counters()
         self._cards: dict[str, CounterCard] = {}
         self._resize_job: str | None = None  # debounce handle
+        self._last_state: str = "normal"     # track maximize/restore
 
         self._build_ui()
         self._render_cards()
@@ -129,10 +130,21 @@ class CounterApp(ctk.CTk):
     def _on_resize(self, event: Any) -> None:
         if event.widget is not self:
             return
-        # Cancel any pending reflow and reschedule — fires once, after drag stops
+
+        current_state = self.state()  # "normal", "zoomed", "iconic", etc.
+        state_changed = current_state != self._last_state
+        self._last_state = current_state
+
         if self._resize_job is not None:
             self.after_cancel(self._resize_job)
-        self._resize_job = self.after(120, self._reflow)
+
+        if state_changed:
+            # Maximize / restore: window jumps instantly — reflow after a
+            # tiny settle delay so geometry is finalised before we read it.
+            self._resize_job = self.after(20, self._reflow)
+        else:
+            # Manual drag: debounce so we don't call grid() 60 times/sec.
+            self._resize_job = self.after(60, self._reflow)
 
     def _on_counter_change(self, data: dict[str, Any]) -> None:
         """Called by a card when its value changes — update state and save."""
