@@ -2,7 +2,7 @@
 
 A modern graphical desktop application for tracking multiple named counters — perfect for things like *eggs in fridge*, *CVs sent*, *books read*, *coffee cups*, and more.
 
-![Counter App](docs/screenshot.png)
+![Counter App](docs/Screenshot.png)
 
 ## Features
 
