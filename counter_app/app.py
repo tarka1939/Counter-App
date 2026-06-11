@@ -31,11 +31,12 @@ class CounterApp(ctk.CTk):
 
         self._counters: list[dict[str, Any]] = load_counters()
         self._cards: dict[str, CounterCard] = {}
+        self._resize_job: str | None = None  # debounce handle
 
         self._build_ui()
         self._render_cards()
 
-        # Re-layout cards when window is resized
+        # Re-layout cards when window is resized (debounced)
         self.bind("<Configure>", self._on_resize)
 
     # ------------------------------------------------------------------
@@ -106,9 +107,14 @@ class CounterApp(ctk.CTk):
 
     def _reflow(self) -> None:
         """Reposition existing cards into the correct column layout."""
+        self._resize_job = None
         cols = self._columns()
-        for col in range(max(cols, 4)):
-            self._scroll.grid_columnconfigure(col, weight=1 if col < cols else 0)
+
+        # Reset ALL column weights first so stale configs don't linger
+        for col in range(20):
+            self._scroll.grid_columnconfigure(col, weight=0, minsize=0)
+        for col in range(cols):
+            self._scroll.grid_columnconfigure(col, weight=1)
 
         for idx, data in enumerate(self._counters):
             card = self._cards.get(data["id"])
@@ -121,8 +127,12 @@ class CounterApp(ctk.CTk):
     # ------------------------------------------------------------------
 
     def _on_resize(self, event: Any) -> None:
-        if event.widget is self:
-            self._reflow()
+        if event.widget is not self:
+            return
+        # Cancel any pending reflow and reschedule — fires once, after drag stops
+        if self._resize_job is not None:
+            self.after_cancel(self._resize_job)
+        self._resize_job = self.after(120, self._reflow)
 
     def _on_counter_change(self, data: dict[str, Any]) -> None:
         """Called by a card when its value changes — update state and save."""
