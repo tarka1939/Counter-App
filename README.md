@@ -1,6 +1,6 @@
 # Counter App
 
-A modern graphical desktop application for tracking multiple named counters — perfect for things like *eggs in fridge*, *CVs sent*, *books read*, *coffee cups*, and more.
+A modern graphical desktop application for tracking multiple named counters — perfect for things like, *CVs sent*, *books read*, *coffee cups*, or whatever you need to count.
 
 ![Counter App](docs/Screenshot.png)
 
